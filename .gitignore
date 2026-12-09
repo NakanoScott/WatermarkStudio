@@ -1,0 +1,10 @@
+# Build artifacts & macOS bundle
+build/
+*.app/
+Resources/AppIcon.icns
+
+# macOS system files
+.DS_Store
+._*
+*.swp
+*~

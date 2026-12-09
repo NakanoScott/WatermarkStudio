@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>水印工坊</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Left Sidebar: Resizable 1/2-Column Photo Library with Cmd Multi-Select -->
+    <aside id="photoSidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-title-group">
+          <span class="sidebar-title">图片库</span>
+          <span id="photoCountBadge" class="count-badge hidden">0</span>
+        </div>
+        <div class="sidebar-actions">
+          <button id="btnImportTop" class="icon-btn" title="导入照片或文件夹 (⌘O)">＋ 导入</button>
+          <button id="btnClearPhotos" class="icon-btn subtle hidden" title="清空图片库">清空</button>
+        </div>
+      </div>
+
+      <!-- Thumbnail Size Slider + 1/2 Column Switcher -->
+      <div class="sidebar-view-bar">
+        <span class="view-bar-label" title="调节图片库缩略图大小">大小</span>
+        <input id="sliderThumbSize" class="mini-slider" type="range" min="46" max="150" step="2" value="58" title="调节缩略图显示大小" />
+        <div class="col-toggle-group" title="切换单列 / 两列视图">
+          <button id="btnCol1" class="col-toggle-btn active" data-cols="1" title="单列列表视图">1列</button>
+          <button id="btnCol2" class="col-toggle-btn" data-cols="2" title="两列网格视图">2列</button>
+        </div>
+      </div>
+
+      <!-- Multi-Selection Summary Bar (shown when Cmd/Shift selecting multiple photos) -->
+      <div id="selectionSummaryBar" class="selection-summary-bar hidden">
+        <span id="selectionSummaryText" class="selection-summary-left">已选中 2 张</span>
+        <div class="selection-summary-actions">
+          <button id="btnExportSelectedQuick" class="link-btn accent-strong">导出已选</button>
+          <button id="btnClearMultiSelect" class="link-btn muted-link">取消多选</button>
+        </div>
+      </div>
+
+      <!-- Memorized Last Manual Edit Sync Bar -->
+      <div id="syncMemoryBar" class="sync-memory-bar hidden">
+        <div class="sync-memory-info">
+          <div class="sync-memory-label">已记住修改</div>
+          <div id="syncMemoryDesc" class="sync-memory-desc truncate-text"></div>
+        </div>
+        <button id="btnSyncSidebar" class="btn sync-btn tiny" title="将已记住的上一张水印修改同步到当前单选或 ⌘ 多选的照片">同步 (1)</button>
+      </div>
+
+      <!-- Exclude "-2" Filter Bar -->
+      <div id="filterDash2Bar" class="sidebar-filter-bar">
+        <label class="checkbox-row compact" title="自动忽略文件名（不含扩展名）末尾为 -2 的照片，不参与预览与导出">
+          <input id="chkExcludeDash2" type="checkbox" />
+          <span>剔除末尾含 "-2" 的照片</span>
+        </label>
+        <span id="excludedDash2Badge" class="excluded-badge hidden">已剔除 0</span>
+      </div>
+
+      <!-- Customized Photos Indicator Bar -->
+      <div id="customSummaryBar" class="custom-summary-bar hidden">
+        <span class="custom-summary-left">
+          <span class="dot-orange"></span>
+          <span id="customSummaryText">已微调 0 张</span>
+        </span>
+        <button id="btnResetAllTop" class="link-btn">全部恢复</button>
+      </div>
+
+      <div id="photoListEmpty" class="sidebar-empty">
+        <div class="empty-icon">🖼️</div>
+        <div class="empty-title">拖入照片或文件夹</div>
+        <div class="empty-sub">支持 JPG / PNG / HEIC / WebP<br />按住 ⌘ 点击可多选导出</div>
+        <button id="btnImportSidebar" class="btn secondary small">选择照片…</button>
+      </div>
+
+      <div id="photoList" class="photo-list cols-1 hidden"></div>
+    </aside>
+
+    <!-- Draggable Splitter to Resize Sidebar Width -->
+    <div id="sidebarResizer" class="sidebar-resizer" title="左右拖动调节图片库宽度"></div>
+
+    <!-- Center Stage: Interactive Preview Canvas -->
+    <main class="canvas-pane">
+      <header class="canvas-topbar">
+        <div class="topbar-left">
+          <div id="navGroup" class="nav-group hidden">
+            <button id="btnPrevPhoto" class="nav-btn" title="上一张 (←)">‹</button>
+            <span id="photoCounter" class="photo-counter">0 / 0</span>
+            <button id="btnNextPhoto" class="nav-btn" title="下一张 (→)">›</button>
+          </div>
+          <div id="photoMetaBox" class="photo-meta hidden">
+            <div id="photoTitleText" class="photo-filename"></div>
+            <div id="photoResolutionText" class="photo-resolution"></div>
+          </div>
+          <div id="canvasHeaderPlaceholder" class="canvas-header-placeholder">预览画布</div>
+        </div>
+
+        <div id="photoStatusActions" class="topbar-right hidden">
+          <span id="statusPill" class="status-pill global">跟随全局</span>
+          <button id="btnSyncTop" class="btn secondary small hidden" title="将上一次手动修改的水印位置与大小同步到当前选中照片">同步上次修改</button>
+          <button id="btnSavePresetTop" class="btn secondary small hidden" title="将当前照片的水印位置与大小保存为预设">存为预设</button>
+          <button id="btnResetCurrentTop" class="btn secondary small hidden">恢复全局</button>
+          <button id="btnApplyAllTop" class="btn secondary small" title="将当前照片的水印设置应用到全部照片">应用到全部</button>
+        </div>
+      </header>
+
+      <section id="canvasStage" class="canvas-stage">
+        <!-- Empty State -->
+        <div id="canvasEmpty" class="canvas-empty">
+          <div class="canvas-empty-circle">📷</div>
+          <h2>批量添加 PNG 水印，单张自由微调</h2>
+          <p>将照片或文件夹直接拖放到窗口中，在右侧水印库选择或导入 PNG 水印；<br />每张照片均可单独拖动位置或调节独立水印大小，支持按住 ⌘ 多选导出。</p>
+          <div class="canvas-empty-actions">
+            <button id="btnImportHero" class="btn primary">导入照片或文件夹</button>
+            <button id="btnPickWatermarkHero" class="btn secondary">导入 PNG 水印</button>
+          </div>
+        </div>
+
+        <!-- Live Photo + Watermark Container -->
+        <div id="photoViewport" class="photo-viewport hidden">
+          <img id="previewImage" class="preview-image" alt="预览照片" draggable="false" />
+
+          <!-- Snap Alignment Guide Lines -->
+          <div id="snapLineX" class="snap-line vertical hidden"></div>
+          <div id="snapLineY" class="snap-line horizontal hidden"></div>
+
+          <!-- Interactive PNG Watermark Layer -->
+          <div id="watermarkBox" class="watermark-box hidden">
+            <img id="watermarkImg" class="watermark-img" alt="PNG 水印" draggable="false" />
+            <div id="resizeHandle" class="resize-handle" title="拖动缩放当前照片水印大小"></div>
+          </div>
+
+          <!-- Live Drag/Resize Coordinate HUD -->
+          <div id="dragHud" class="drag-hud hidden"></div>
+
+          <!-- Missing Watermark Prompt Pill -->
+          <div id="noWatermarkPrompt" class="no-watermark-prompt hidden">
+            <span>尚未选择 PNG 水印图片</span>
+            <button id="btnPickWatermarkCanvas" class="btn primary small">导入 PNG 水印…</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Per-Photo Independent Watermark Size Bar (always visible when viewing a photo!) -->
+      <div id="singlePhotoSizeBar" class="single-size-bar hidden">
+        <div class="single-size-left">
+          <span class="single-size-title">当前单张水印大小</span>
+          <span id="singleSizeStatusBadge" class="size-mode-pill global">跟随整体</span>
+        </div>
+        <div class="single-size-slider-wrap">
+          <input id="sliderCanvasSingleScale" type="range" min="3" max="85" step="1" value="24" />
+          <span id="valCanvasSingleScale" class="mono single-size-val">24%</span>
+        </div>
+        <button id="btnResetSingleSize" class="btn secondary tiny hidden" title="取消独立大小，恢复跟随右侧整体滑块">恢复跟随整体</button>
+      </div>
+
+      <footer class="canvas-footer">
+        <span>提示：拖动水印微调当前位置 · 上方滑块单独调节本张水印大小（调过后不再受右侧整体大小滑块影响） · 按住 ⌘ 点击图片库可多选</span>
+      </footer>
+    </main>
+
+    <!-- Right Inspector Panel (Pure Watermark Library + Placement/Style + Export Launcher) -->
+    <aside class="inspector">
+      <div class="inspector-scroll">
+        <!-- Card 1: Persistent Watermark Library + Per-Watermark Position Presets -->
+        <section id="watermarkDropZone" class="card wm-library-card">
+          <div class="card-header-row">
+            <div class="card-title-group">
+              <span class="card-title">水印库</span>
+              <span id="wmCountBadge" class="count-badge subtle hidden">0</span>
+            </div>
+            <button id="btnPickWatermark" class="icon-btn" title="导入本地 PNG 水印并永久保存到水印库 (⇧⌘W)">＋ 导入 PNG</button>
+          </div>
+
+          <!-- Watermark Apply Target Scope (Global vs Current Photo Only) -->
+          <div id="wmApplyScopeBar" class="segmented compact-seg hidden">
+            <button id="btnWmScopeGlobal" class="seg-btn active" type="button">切换全局水印</button>
+            <button id="btnWmScopeCurrent" class="seg-btn" type="button">仅换当前单张</button>
+          </div>
+
+          <!-- Independent Watermark Banner for Current Photo -->
+          <div id="wmIndependentBanner" class="wm-independent-banner hidden">
+            <span id="wmIndependentText" class="truncate-text">当前单张独立水印</span>
+            <button id="btnResetPhotoWatermark" class="link-btn">恢复全局</button>
+          </div>
+
+          <!-- Empty Watermark Library Drop Prompt -->
+          <div id="wmLibraryEmpty" class="wm-dropzone-empty" title="点击或拖入 PNG 水印图片">
+            <div class="wm-empty-hint">
+              <div class="wm-empty-icon">✦</div>
+              <div>点击或拖入透明 PNG 水印</div>
+              <div class="wm-empty-sub">导入后自动永久保存在本地，下次直接调用</div>
+            </div>
+          </div>
+
+          <!-- Saved Watermarks Grid -->
+          <div id="wmLibraryGrid" class="wm-library-grid hidden"></div>
+
+          <!-- Per-Watermark Position Presets Sub-section -->
+          <div id="wmPresetsSection" class="wm-presets-section hidden">
+            <div class="divider-line"></div>
+            <div class="preset-section-header">
+              <div class="preset-header-left">
+                <span class="preset-section-title">位置预设</span>
+                <span id="activeWmNameHint" class="preset-wm-hint truncate-text"></span>
+              </div>
+              <button id="btnAddPositionPreset" class="btn secondary tiny">＋ 存为预设</button>
+            </div>
+
+            <div id="wmPresetsEmpty" class="presets-empty-box">
+              暂无位置预设，调好位置后点击「＋ 存为预设」即可下次一键调出
+            </div>
+
+            <div id="wmPresetsList" class="presets-list hidden"></div>
+          </div>
+        </section>
+
+        <!-- Card 2: Placement & Style -->
+        <section class="card">
+          <div class="card-title">位置与样式</div>
+
+          <div class="segmented">
+            <button id="tabGlobal" class="seg-btn active" data-scope="global">全局默认</button>
+            <button id="tabCurrent" class="seg-btn" data-scope="current">当前单张</button>
+          </div>
+
+          <!-- Global Controls -->
+          <div id="panelGlobal" class="control-stack">
+            <div class="field-block">
+              <div class="field-header">
+                <span>默认位置 (九宫格)</span>
+                <span id="globalAnchorLabel" class="field-accent">右下</span>
+              </div>
+              <div id="globalNineGrid" class="nine-grid"></div>
+            </div>
+
+            <div id="globalCustomCenterNote" class="custom-center-banner hidden">
+              <span id="globalCustomCenterText">当前全局使用自定义坐标</span>
+              <button id="btnClearGlobalCustomCenter" class="link-btn">改回九宫格</button>
+            </div>
+
+            <div class="slider-block">
+              <div class="field-header">
+                <span>边缘距离</span>
+                <span id="valGlobalMargin" class="mono">4%</span>
+              </div>
+              <input id="sliderGlobalMargin" type="range" min="0" max="22" step="0.5" value="4" />
+            </div>
+
+            <div class="slider-block">
+              <div class="field-header">
+                <span>整体水印大小</span>
+                <span id="valGlobalScale" class="mono">24%</span>
+              </div>
+              <input id="sliderGlobalScale" type="range" min="3" max="85" step="1" value="24" />
+              <div id="globalIndependentSizeNote" class="field-hint hidden"></div>
+            </div>
+
+            <div class="slider-block">
+              <div class="field-header">
+                <span>不透明度</span>
+                <span id="valGlobalOpacity" class="mono">85%</span>
+              </div>
+              <input id="sliderGlobalOpacity" type="range" min="5" max="100" step="1" value="85" />
+            </div>
+          </div>
+
+          <!-- Current Single Photo Controls -->
+          <div id="panelCurrent" class="control-stack hidden">
+            <div id="currentNoPhotoHint" class="muted-note">
+              请先导入照片并选择 PNG 水印，即可直接拖动画面中的水印或在此精确微调单张参数。
+            </div>
+
+            <div id="currentControlsWrap" class="control-stack hidden">
+              <div class="field-header">
+                <span id="currentPhotoNameLabel" class="truncate-text"></span>
+                <span id="currentPhotoBadge" class="mini-badge">跟随全局</span>
+              </div>
+
+              <div class="field-block">
+                <div class="field-header">
+                  <span>单张快捷定位 (仅影响当前照片)</span>
+                </div>
+                <div id="currentNineGrid" class="nine-grid"></div>
+              </div>
+
+              <div class="slider-block">
+                <div class="field-header">
+                  <span>水平位置 X</span>
+                  <span id="valCurrentX" class="mono">85%</span>
+                </div>
+                <input id="sliderCurrentX" type="range" min="0" max="100" step="0.5" value="85" />
+              </div>
+
+              <div class="slider-block">
+                <div class="field-header">
+                  <span>垂直位置 Y</span>
+                  <span id="valCurrentY" class="mono">90%</span>
+                </div>
+                <input id="sliderCurrentY" type="range" min="0" max="100" step="0.5" value="90" />
+              </div>
+
+              <div class="nudge-row">
+                <span class="field-label-sm">精细微调</span>
+                <div class="nudge-btns">
+                  <button class="nudge-btn" data-dx="-0.005" data-dy="0" title="左移">←</button>
+                  <button class="nudge-btn" data-dx="0" data-dy="-0.005" title="上移">↑</button>
+                  <button class="nudge-btn" data-dx="0" data-dy="0.005" title="下移">↓</button>
+                  <button class="nudge-btn" data-dx="0.005" data-dy="0" title="右移">→</button>
+                </div>
+              </div>
+
+              <div class="slider-block">
+                <div class="field-header">
+                  <span id="labelCurrentScale">单张水印大小 (跟随整体)</span>
+                  <div class="inline-actions-mini">
+                    <span id="valCurrentScale" class="mono">24%</span>
+                    <button id="btnResetSingleSizePanel" class="link-btn tiny-link hidden">重置</button>
+                  </div>
+                </div>
+                <input id="sliderCurrentScale" type="range" min="3" max="85" step="1" value="24" />
+              </div>
+
+              <div class="slider-block">
+                <div class="field-header">
+                  <span id="labelCurrentOpacity">单张透明度 (全局)</span>
+                  <span id="valCurrentOpacity" class="mono">85%</span>
+                </div>
+                <input id="sliderCurrentOpacity" type="range" min="5" max="100" step="1" value="85" />
+              </div>
+
+              <div class="btn-row-2">
+                <button id="btnResetCurrentPanel" class="btn secondary small">恢复全局</button>
+                <button id="btnApplyAllPanel" class="btn secondary small">应用到全部</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Pinned Export Launcher Footer (Opens Dedicated Export Dialog) -->
+      <div class="inspector-footer">
+        <button id="btnOpenExportAll" class="btn primary export-cta" disabled>
+          导出设置与导出…
+        </button>
+        <button id="btnOpenExportSelected" class="btn secondary export-sub-cta hidden" disabled>
+          仅导出已选 (1 张)…
+        </button>
+        <div id="exportSummaryLine" class="export-summary-line"></div>
+        <div id="exportMissingHint" class="export-hint">请先导入照片并选择 PNG 水印图片</div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Global Finder Drag Overlay -->
+  <div id="globalDropOverlay" class="global-drop-overlay hidden">
+    <div class="drop-card">
+      <div class="drop-icon">📥</div>
+      <div id="dropOverlayText" class="drop-text">松开鼠标导入照片或文件夹</div>
+    </div>
+  </div>
+
+  <!-- Dedicated Export Settings Sub-Menu Dialog (Single / Dual-Version + Export Presets) -->
+  <div id="exportSettingsModal" class="modal-backdrop hidden">
+    <div id="exportDialogCard" class="modal-card export-dialog-card">
+      <div class="dialog-header">
+        <div>
+          <div class="modal-title">导出设置</div>
+          <div class="dialog-subtitle">支持单版本 / 双版本同时导出与导出预设保存（后缀命名、MP 缩限、智能匹配 / 目标 MB 体积）</div>
+        </div>
+        <button id="btnCloseExportDialog" class="dialog-close-btn" title="关闭 (Esc)">×</button>
+      </div>
+
+      <!-- Export Presets Strip -->
+      <div class="export-presets-bar">
+        <div class="export-presets-left">
+          <span class="export-presets-label">导出预设</span>
+          <div id="exportPresetsStrip" class="export-presets-strip"></div>
+        </div>
+        <div class="export-presets-actions">
+          <button id="btnSaveExportPreset" class="btn secondary tiny" type="button">＋ 存为预设</button>
+          <button id="btnRestoreDefaultExportPreset" class="link-btn tiny-link" type="button" title="恢复内置的 -WM L / -WM S 双版本默认预设">恢复默认</button>
+        </div>
+      </div>
+
+      <!-- Top Bar: Scope + Dual Version Switch -->
+      <div class="export-top-controls">
+        <div class="scope-cards compact-scopes">
+          <label class="scope-card" id="scopeCardAll">
+            <input type="radio" name="exportScope" value="all" checked />
+            <div class="scope-card-text">
+              <div class="scope-card-title">全部可见照片</div>
+              <div id="scopeAllCountText" class="scope-card-sub">共 0 张</div>
+            </div>
+          </label>
+          <label class="scope-card" id="scopeCardSelected">
+            <input type="radio" name="exportScope" value="selected" />
+            <div class="scope-card-text">
+              <div class="scope-card-title">仅当前选中照片</div>
+              <div id="scopeSelectedCountText" class="scope-card-sub">已选 0 张</div>
+            </div>
+          </label>
+        </div>
+
+        <label class="dual-toggle-card" id="dualToggleCard">
+          <input id="chkDualVersion" type="checkbox" />
+          <div class="dual-toggle-text">
+            <div class="dual-toggle-title">双版本同时导出</div>
+            <div class="dual-toggle-sub">展开两列配置，一次输出 A / B 两个版本</div>
+          </div>
+        </label>
+      </div>
+
+      <!-- Scrollable 1-Column or 2-Column Export Settings Grid -->
+      <div class="export-dialog-body">
+        <div id="exportColumnsGrid" class="export-columns-grid single-col">
+          <!-- Populated dynamically with identical full controls for Version A (and Version B in Dual mode) -->
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <div class="dialog-footer-left">
+          <label class="checkbox-row compact">
+            <input id="chkAutoOpen" type="checkbox" checked />
+            <span>导出完成后自动打开目标文件夹</span>
+          </label>
+          <div id="exportDialogFooterSummary" class="dialog-footer-summary"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btnCancelExportDialog" class="btn secondary">取消</button>
+          <button id="btnStartExportConfirm" class="btn primary">开始导出 (0 张)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save Export Preset Modal -->
+  <div id="saveExportPresetModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-title">保存导出预设</div>
+      <div class="field-block">
+        <label class="field-label" for="inputExportPresetName">导出预设名称</label>
+        <input id="inputExportPresetName" class="text-input full-width" type="text" placeholder="例如：双版本 L+S / 小红书 24MP 4.5MB" />
+      </div>
+      <div id="saveExportPresetSummary" class="preset-summary-box"></div>
+      <div class="modal-actions">
+        <button id="btnCancelSaveExportPreset" class="btn secondary small">取消</button>
+        <button id="btnConfirmSaveExportPreset" class="btn primary small">保存预设</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save Position Preset Modal -->
+  <div id="savePresetModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-title">保存位置预设</div>
+      <div id="savePresetSourceWrap" class="field-block hidden">
+        <label class="field-label">保存来源</label>
+        <div class="segmented">
+          <button id="btnSourceCurrent" class="seg-btn active" type="button">当前单张微调</button>
+          <button id="btnSourceGlobal" class="seg-btn" type="button">全局默认设置</button>
+        </div>
+      </div>
+      <div class="field-block">
+        <label class="field-label" for="inputPresetName">预设名称</label>
+        <input id="inputPresetName" class="text-input full-width" type="text" placeholder="例如：右下角常规 / 左上避让 / 底部居中" />
+      </div>
+      <div id="savePresetSummary" class="preset-summary-box"></div>
+      <div class="modal-actions">
+        <button id="btnCancelSavePreset" class="btn secondary small">取消</button>
+        <button id="btnConfirmSavePreset" class="btn primary small">保存预设</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename Modal -->
+  <div id="renameModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div id="renameModalTitle" class="modal-title">重命名</div>
+      <div class="field-block">
+        <input id="inputRenameValue" class="text-input full-width" type="text" placeholder="请输入新名称" />
+      </div>
+      <div class="modal-actions">
+        <button id="btnCancelRename" class="btn secondary small">取消</button>
+        <button id="btnConfirmRename" class="btn primary small">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Batch Export Progress Modal -->
+  <div id="exportModal" class="modal-backdrop hidden">
+    <div class="modal-card progress-modal-card">
+      <div class="progress-header-row">
+        <div class="modal-title">正在批量导出水印照片…</div>
+        <div id="exportProgressPct" class="progress-pct mono">0%</div>
+      </div>
+      <div class="progress-track">
+        <div id="exportProgressBar" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <div class="progress-meta">
+        <span id="exportCurrentFile" class="truncate-text">准备中…</span>
+        <span id="exportProgressCount" class="mono">0 / 0</span>
+      </div>
+      <div id="exportLastFileSize" class="field-hint mono"></div>
+      <div class="modal-actions">
+        <button id="btnCancelExport" class="btn secondary small">取消导出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alert Modal -->
+  <div id="alertModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-title">提示</div>
+      <div id="alertModalBody" class="alert-body"></div>
+      <div class="modal-actions">
+        <button id="btnAlertOk" class="btn primary small">好</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Siri-Style Subtle 4-Edge Inner Window Glow (Blue = Unmodified, Orange = Modified) -->
+  <div id="windowEdgeGlow" class="window-edge-glow glow-idle" aria-hidden="true"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,6 +1,19 @@
 # 水印工坊 (WatermarkStudio)
 
-一款专为 macOS 摄影工作流打造的原生轻量级 **批量 PNG 透明水印工具**（Objective-C + CoreGraphics + CoreImage + ImageIO + WKWebView），零外部依赖，开箱即用。
+一款专为 macOS 摄影工作流打造的原生轻量级 **批量 PNG 透明水印工具**（Objective-C + CoreGraphics + CoreImage + ImageIO + WKWebView），零外部依赖，开箱即用，支持 Apple Silicon（M 系列）与 Intel Mac 通用架构。
+
+## 直接下载安装（推荐）
+
+无需配置开发环境，直接前往 **[Releases 页面](https://github.com/NakanoScott/WatermarkStudio/releases/latest)** 下载最新的 `WatermarkStudio-v1.0.0-macOS-Universal.zip`：
+
+1. 解压得到 `WatermarkStudio.app`（显示名称为 **水印工坊**）；
+2. 将 `WatermarkStudio.app` 拖入 **`应用程序（/Applications）`** 文件夹，即可从启动台或聚焦搜索直接打开。
+
+> **首次打开提示「无法验证开发者」或「已损坏」怎么办？**  
+> 本项目为个人开源软件，未购买 Apple Developer 商业公证证书，macOS 会对浏览器下载的应用加上隔离属性。在终端运行下面这一行命令即可正常打开：
+> ```bash
+> xattr -cr /Applications/WatermarkStudio.app
+> ```
 
 ## 核心特性
 

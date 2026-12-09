@@ -32,8 +32,8 @@ cp "${PROJECT_DIR}/Resources/Info.plist" "${CONTENTS_DIR}/Info.plist"
 cp "${PROJECT_DIR}/Resources/AppIcon.icns" "${RESOURCES_DIR}/AppIcon.icns"
 cp -R "${PROJECT_DIR}/UI" "${RESOURCES_DIR}/UI"
 
-echo "==> [3/4] Compiling native macOS binary (clang -fobjc-arc -O2)..."
-clang -fobjc-arc -O2 -Wall -Wextra -Wno-unused-parameter \
+echo "==> [3/4] Compiling Universal macOS binary (arm64 + x86_64, macOS 13.0+)..."
+clang -fobjc-arc -O2 -arch arm64 -arch x86_64 -mmacosx-version-min=13.0 -Wall -Wextra -Wno-unused-parameter \
   "${PROJECT_DIR}/Sources/main.m" \
   "${PROJECT_DIR}/Sources/ImageEngine.m" \
   "${PROJECT_DIR}/Sources/WatermarkLibrary.m" \

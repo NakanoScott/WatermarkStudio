@@ -1,7 +1,13 @@
 # Build artifacts & macOS bundle
 build/
+build-win/
 *.app/
 Resources/AppIcon.icns
+
+# Windows .NET build outputs
+Windows/**/bin/
+Windows/**/obj/
+Windows/.vs/
 
 # macOS system files
 .DS_Store

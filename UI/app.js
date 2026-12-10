@@ -292,11 +292,46 @@
     toast: $("toast")
   };
 
-  // ==================== NATIVE BRIDGE ====================
+  // ==================== NATIVE BRIDGE (macOS WKWebView + Windows WebView2) ====================
+  const isWindowsWebView = Boolean(window.chrome && window.chrome.webview);
+  const MOD_KEY = isWindowsWebView ? "Ctrl" : "⌘";
+
+  function photoThumbURL(id) {
+    return isWindowsWebView ? `https://wmphoto.local/thumb/${id}` : `wmphoto://thumb/${id}`;
+  }
+
+  function photoPreviewURL(id) {
+    return isWindowsWebView ? `https://wmphoto.local/preview/${id}` : `wmphoto://preview/${id}`;
+  }
+
+  function watermarkAssetURL(id) {
+    return isWindowsWebView ? `https://wmphoto.local/wm/${id}` : `wmphoto://wm/${id}`;
+  }
+
   function postNative(payload) {
     if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native) {
       window.webkit.messageHandlers.native.postMessage(payload);
+    } else if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage(payload);
     }
+  }
+
+  function applyPlatformLabels() {
+    if (!isWindowsWebView) return;
+    // Swap macOS-specific symbols/terms for Windows users seamlessly
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && (node.nodeValue.includes("⌘") || node.nodeValue.includes("访达"))) {
+        node.nodeValue = node.nodeValue.replace(/⌘/g, "Ctrl").replace(/访达/g, "资源管理器");
+      }
+    }
+    document.querySelectorAll("[title]").forEach((elNode) => {
+      const t = elNode.getAttribute("title");
+      if (t && (t.includes("⌘") || t.includes("访达"))) {
+        elNode.setAttribute("title", t.replace(/⌘/g, "Ctrl").replace(/访达/g, "资源管理器"));
+      }
+    });
   }
 
   function sanitizeVersionObj(ver) {
@@ -1495,7 +1530,7 @@
 
     const outPath = ver.outputFolderPath || state.defaultOutputFolder || "";
     let shortPath = outPath || "未选择文件夹";
-    if (state.homeDir && shortPath.startsWith(state.homeDir)) {
+    if (!isWindowsWebView && state.homeDir && shortPath.startsWith(state.homeDir)) {
       shortPath = "~" + shortPath.slice(state.homeDir.length);
     }
     const folderBox = col.querySelector('[data-role="outputFolderDisplay"]');
@@ -1687,7 +1722,7 @@
     el.scopeCardSelected.classList.toggle("selected", state.exportDialogScope === "selected");
     el.scopeAllCountText.textContent = `共 ${visible.length} 张`;
     el.scopeSelectedCountText.textContent = selectedList.length > 1
-      ? `已多选 ${selectedList.length} 张 (⌘ 多选)`
+      ? `已多选 ${selectedList.length} 张 (${MOD_KEY} 多选)`
       : `当前选中 ${selectedList.length} 张`;
 
     // Dual toggle
@@ -1860,7 +1895,7 @@
 
       row.innerHTML = `
         <div class="photo-thumb-wrap">
-          <img src="wmphoto://thumb/${photo.id}" loading="lazy" alt="" draggable="false" />
+          <img src="${photoThumbURL(photo.id)}" loading="lazy" alt="" draggable="false" />
           <span class="photo-index-tag">${idx + 1}</span>
           ${isMulti && isChecked ? '<span class="photo-check-tag">✓</span>' : ""}
         </div>
@@ -1983,7 +2018,7 @@
     el.photoViewport.style.width = `${displaySize.width}px`;
     el.photoViewport.style.height = `${displaySize.height}px`;
 
-    const expectedSrc = `wmphoto://preview/${photo.id}`;
+    const expectedSrc = photoPreviewURL(photo.id);
     if (el.previewImage.getAttribute("src") !== expectedSrc) {
       el.previewImage.src = expectedSrc;
     }
@@ -2004,7 +2039,7 @@
     const placement = resolvePlacement(displaySize.width, displaySize.height, photo);
     if (!placement) return;
 
-    const wmSrc = `wmphoto://wm/${wm.id}`;
+    const wmSrc = watermarkAssetURL(wm.id);
     if (el.watermarkImg.getAttribute("src") !== wmSrc) {
       el.watermarkImg.src = wmSrc;
     }
@@ -2085,7 +2120,7 @@
 
       tile.innerHTML = `
         <div class="wm-tile-thumb">
-          <img src="wmphoto://wm/${wm.id}" alt="" draggable="false" />
+          <img src="${watermarkAssetURL(wm.id)}" alt="" draggable="false" />
           ${cornerBadge}
           ${photo && !isPhotoIndep ? '<button class="wm-tile-single-btn" type="button" title="仅对当前这张照片使用此水印">仅当前</button>' : ""}
         </div>
@@ -3172,6 +3207,25 @@
         return;
       }
 
+      if (isWindowsWebView && e.ctrlKey && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === "o" && !e.shiftKey) {
+          e.preventDefault();
+          postNative({ action: "pickPhotos" });
+          return;
+        }
+        if (k === "w" && e.shiftKey) {
+          e.preventDefault();
+          postNative({ action: "pickWatermark" });
+          return;
+        }
+        if (k === "e" && !e.shiftKey) {
+          e.preventDefault();
+          openExportDialog();
+          return;
+        }
+      }
+
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if (e.key === "ArrowLeft") {
@@ -3183,8 +3237,47 @@
       }
     });
 
-    window.addEventListener("dragover", (e) => e.preventDefault());
-    window.addEventListener("drop", (e) => e.preventDefault());
+    // Drag-and-drop handling (macOS intercepts natively; Windows WebView2 forwards real paths via AdditionalObjects)
+    if (isWindowsWebView) {
+      let dragDepth = 0;
+      window.addEventListener("dragenter", (e) => {
+        e.preventDefault();
+        dragDepth++;
+      });
+      window.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        const inWm = window.__isPointInWatermarkDropZone(e.clientX, e.clientY);
+        el.watermarkDropZone.classList.toggle("drag-hover", inWm);
+        el.globalDropOverlay.classList.toggle("hidden", inWm);
+        el.dropOverlayText.textContent = "松开鼠标导入照片或文件夹（拖到右侧水印库可保存新 PNG 水印）";
+      });
+      window.addEventListener("dragleave", (e) => {
+        e.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          el.globalDropOverlay.classList.add("hidden");
+          el.watermarkDropZone.classList.remove("drag-hover");
+        }
+      });
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        el.globalDropOverlay.classList.add("hidden");
+        el.watermarkDropZone.classList.remove("drag-hover");
+
+        const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+        if (files.length > 0 && window.chrome && window.chrome.webview && window.chrome.webview.postMessageWithAdditionalObjects) {
+          const inWm = window.__isPointInWatermarkDropZone(e.clientX, e.clientY);
+          window.chrome.webview.postMessageWithAdditionalObjects(
+            { action: "droppedFiles", inWatermarkZone: inWm },
+            files
+          );
+        }
+      });
+    } else {
+      window.addEventListener("dragover", (e) => e.preventDefault());
+      window.addEventListener("drop", (e) => e.preventDefault());
+    }
 
     const ro = new ResizeObserver(() => {
       if (getSelectedPhoto()) {
@@ -3206,6 +3299,7 @@
   }
 
   // ==================== BOOTSTRAP ====================
+  applyPlatformLabels();
   buildNineGrids();
   bindEvents();
   renderAll();

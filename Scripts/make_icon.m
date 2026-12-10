@@ -204,9 +204,67 @@ static void AppendBigEndianUInt32(NSMutableData *buf, uint32_t value) {
     [buf appendBytes:&be length:4];
 }
 
+static void AppendLittleEndianUInt16(NSMutableData *buf, uint16_t value) {
+    uint16_t le = CFSwapInt16HostToLittle(value);
+    [buf appendBytes:&le length:2];
+}
+
+static void AppendLittleEndianUInt32(NSMutableData *buf, uint32_t value) {
+    uint32_t le = CFSwapInt32HostToLittle(value);
+    [buf appendBytes:&le length:4];
+}
+
+static BOOL WriteICOFile(NSString *outPath) {
+    int sizes[] = { 16, 32, 48, 64, 128, 256 };
+    size_t count = sizeof(sizes) / sizeof(sizes[0]);
+    NSMutableArray<NSData *> *pngs = [NSMutableArray arrayWithCapacity:count];
+    for (size_t i = 0; i < count; i++) {
+        CGImageRef img = CreateIconImage(sizes[i]);
+        if (!img) return NO;
+        NSData *png = PNGDataForImage(img);
+        CGImageRelease(img);
+        if (!png) return NO;
+        [pngs addObject:png];
+    }
+
+    NSMutableData *ico = [NSMutableData data];
+    // ICONDIR header (6 bytes)
+    AppendLittleEndianUInt16(ico, 0);              // reserved
+    AppendLittleEndianUInt16(ico, 1);              // type = 1 (ICO)
+    AppendLittleEndianUInt16(ico, (uint16_t)count);
+
+    uint32_t dataOffset = (uint32_t)(6 + count * 16);
+    for (size_t i = 0; i < count; i++) {
+        uint8_t dim = (sizes[i] >= 256) ? 0 : (uint8_t)sizes[i];
+        uint8_t zero = 0;
+        [ico appendBytes:&dim length:1];           // width
+        [ico appendBytes:&dim length:1];           // height
+        [ico appendBytes:&zero length:1];          // color count
+        [ico appendBytes:&zero length:1];          // reserved
+        AppendLittleEndianUInt16(ico, 1);          // color planes
+        AppendLittleEndianUInt16(ico, 32);         // bits per pixel
+        AppendLittleEndianUInt32(ico, (uint32_t)pngs[i].length);
+        AppendLittleEndianUInt32(ico, dataOffset);
+        dataOffset += (uint32_t)pngs[i].length;
+    }
+
+    for (NSData *png in pngs) {
+        [ico appendData:png];
+    }
+    return [ico writeToFile:outPath atomically:YES];
+}
+
 int main(int argc, const char * argv[]) {
     @autoreleasepool {
         NSString *outPath = (argc > 1) ? [NSString stringWithUTF8String:argv[1]] : @"AppIcon.icns";
+
+        if ([[outPath pathExtension].lowercaseString isEqualToString:@"ico"]) {
+            if (!WriteICOFile(outPath)) {
+                fprintf(stderr, "Failed to write %s\n", outPath.UTF8String);
+                return 1;
+            }
+            return 0;
+        }
 
         // Standard modern macOS ICNS PNG-chunk types
         struct { const char tag[4]; int size; } specs[] = {

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>WatermarkStudio</AssemblyName>
+    <RootNamespace>WatermarkStudio</RootNamespace>
+    <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
+    <Version>1.1.0</Version>
+    <Product>水印工坊 (WatermarkStudio)</Product>
+    <Description>Native batch PNG watermark studio with per-photo independent overrides, watermark library, dual-version export, MP downscaling, and Lightroom-style target-MB compression.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+  </ItemGroup>
+
+  <!-- Bundle the shared cross-platform UI/ folder from the repo root -->
+  <ItemGroup>
+    <None Include="..\..\UI\**\*.*">
+      <Link>UI\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

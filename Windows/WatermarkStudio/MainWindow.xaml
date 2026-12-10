@@ -1,0 +1,15 @@
+<Window x:Class="WatermarkStudio.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="水印工坊 — 批量 PNG 水印工具"
+        Width="1280"
+        Height="820"
+        MinWidth="1040"
+        MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="#1A1B1E">
+    <Grid Background="#1A1B1E">
+        <wv2:WebView2 x:Name="WebView" DefaultBackgroundColor="#1A1B1E" />
+    </Grid>
+</Window>

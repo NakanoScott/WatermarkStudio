@@ -1,19 +1,26 @@
 # 水印工坊 (WatermarkStudio)
 
-一款专为 macOS 摄影工作流打造的原生轻量级 **批量 PNG 透明水印工具**（Objective-C + CoreGraphics + CoreImage + ImageIO + WKWebView），零外部依赖，开箱即用，支持 Apple Silicon（M 系列）与 Intel Mac 通用架构。
+一款专为摄影工作流打造的原生轻量级跨平台 **批量 PNG 透明水印工具**，同时提供 **macOS 原生版**（Objective-C + CoreGraphics + CoreImage + ImageIO + WKWebView）与 **Windows 原生版**（.NET 8 WPF + WIC + WebView2），两平台共享同一套工作室界面与像素级一致的排版算法，开箱即用。
 
 ## 直接下载安装（推荐）
 
-无需配置开发环境，直接前往 **[Releases 页面](https://github.com/NakanoScott/WatermarkStudio/releases/latest)** 下载最新的 `WatermarkStudio-v1.0.0-macOS-Universal.zip`：
+无需配置开发环境，直接前往 **[Releases 页面](https://github.com/NakanoScott/WatermarkStudio/releases/latest)** 下载对应系统版本：
 
-1. 解压得到 `WatermarkStudio.app`（显示名称为 **水印工坊**）；
-2. 将 `WatermarkStudio.app` 拖入 **`应用程序（/Applications）`** 文件夹，即可从启动台或聚焦搜索直接打开。
+### macOS（Apple Silicon & Intel 通用）
+1. 下载 `WatermarkStudio-v*-macOS-Universal.zip` 并解压得到 `WatermarkStudio.app`（显示名称为 **水印工坊**）；
+2. 拖入 **`应用程序（/Applications）`** 文件夹，即可从启动台直接打开。
 
-> **首次打开提示「无法验证开发者」或「已损坏」怎么办？**  
-> 本项目为个人开源软件，未购买 Apple Developer 商业公证证书，macOS 会对浏览器下载的应用加上隔离属性。在终端运行下面这一行命令即可正常打开：
+> **首次打开若 macOS 提示「无法验证开发者」或「已损坏」：**  
+> 本项目为个人开源软件，未购买 Apple 商业公证签名。在终端运行以下一行命令即可正常打开：
 > ```bash
 > xattr -cr /Applications/WatermarkStudio.app
 > ```
+
+### Windows 10 / 11（64 位独立便携版）
+1. 下载 `WatermarkStudio-v*-Windows-x64.zip` 并解压到任意目录；
+2. 双击 **`WatermarkStudio.exe`** 即可直接运行（已自带 .NET 8 运行时，无需额外安装环境；Windows 11 已预装 WebView2）。
+
+> 若首次运行弹出 Windows SmartScreen「Windows 已保护你的电脑」，点击 **更多信息 → 仍要运行** 即可。
 
 ## 核心特性
 
@@ -47,32 +54,29 @@
 
 ## 快捷键
 
-| 快捷键 | 功能 |
-| --- | --- |
-| `⌘O` | 导入照片或文件夹 |
-| `⇧⌘W` | 导入 PNG 水印到水印库 |
-| `⌘E` | 打开导出设置二级面板 |
-| `←` / `→` | 切换上一张 / 下一张照片 |
-| `⌘ + 单击` / `⇧ + 单击` | 在图片库中多选 / 连续选择照片 |
-| `⌘A` | 全选当前可见照片 |
-| `Esc` | 关闭当前弹窗 |
+| macOS | Windows | 功能 |
+| --- | --- | --- |
+| `⌘O` | `Ctrl+O` | 导入照片或文件夹 |
+| `⇧⌘W` | `Ctrl+Shift+W` | 导入 PNG 水印到水印库 |
+| `⌘E` | `Ctrl+E` | 打开导出设置二级面板 |
+| `←` / `→` | `←` / `→` | 切换上一张 / 下一张照片 |
+| `⌘ + 单击` / `⇧ + 单击` | `Ctrl + 单击` / `Shift + 单击` | 在图片库中多选 / 连续选择照片 |
+| `⌘A` | `Ctrl+A` | 全选当前可见照片 |
+| `Esc` | `Esc` | 关闭当前弹窗 |
 
-## 本地构建与安装
+## 本地构建与测试
 
-环境要求：macOS 13.0+，已安装 Xcode Command Line Tools（`clang`）。
+### macOS（macOS 13.0+，需 Xcode Command Line Tools）
 
 ```bash
-# 1. 编译并打包生成 WatermarkStudio.app（约 2 秒）
+# 1. 编译通用二进制并打包 WatermarkStudio.app（约 2 秒）
 ./build.sh
 
 # 2. 运行（或复制到应用程序目录以便在启动台打开）
 open WatermarkStudio.app
 cp -R WatermarkStudio.app /Applications/
-```
 
-## 运行自动化测试
-
-```bash
+# 3. 运行 macOS 核心引擎自动化测试
 clang -fobjc-arc -O2 \
   Sources/ImageEngine.m \
   Sources/WatermarkLibrary.m \
@@ -82,26 +86,47 @@ clang -fobjc-arc -O2 \
   && ./build/test_engine
 ```
 
+### Windows（Windows 10 / 11，需 .NET 8 SDK）
+
+```powershell
+# 1. 编译解决方案
+dotnet build Windows/WatermarkStudio.sln -c Release
+
+# 2. 运行 Windows WIC 图像引擎与水印库自动化测试
+dotnet run --project Windows/WatermarkStudio.Tests/WatermarkStudio.Tests.csproj -c Release
+
+# 3. 发布自包含绿色便携版（无需用户安装 .NET Runtime）
+dotnet publish Windows/WatermarkStudio/WatermarkStudio.csproj -c Release -r win-x64 --self-contained true -o build-win/WatermarkStudio
+```
+
 ## 项目结构
 
 ```text
 WatermarkStudio/
-├── Sources/
-│   ├── main.m                 # macOS 应用入口
-│   ├── AppDelegate.h/.m       # 窗口、原生菜单、拖拽桥接、批量/双版本导出与导出预设管理
-│   ├── ImageEngine.h/.m       # CoreGraphics + CoreImage 渲染、EXIF 方向校正、MP 缩限、目标体积/自适应编码
-│   ├── WatermarkLibrary.h/.m  # 持久化本地 PNG 水印库（SHA-256 去重）与单水印多位置预设存储
-│   └── PhotoSchemeHandler.h/.m# 自定义 wmphoto:// 协议异步缩略图/预览/水印流服务
-├── UI/
+├── UI/                        # 跨平台共享工作室前端（macOS WKWebView & Windows WebView2 共用）
 │   ├── index.html             # 三栏工作室布局与独立导出二级弹窗
 │   ├── styles.css             # 暗色工作室主题、图库发光边框与全窗口 Siri 风格内发光
 │   └── app.js                 # 画布拖拽磁吸、独立参数解耦、同步记忆与双版本导出控制
-├── Resources/
-│   └── Info.plist             # 应用包元信息与文档打开类型
-├── Scripts/
-│   ├── make_icon.m            # CoreGraphics 原生 .icns 图标生成器
-│   └── test_engine.m          # 核心图像处理与持久化存储自动化测试
-└── build.sh                   # 一键编译、生成图标、打包与本地签名脚本
+├── Sources/                   # macOS 原生后端（Objective-C + CoreGraphics/CoreImage/ImageIO）
+│   ├── main.m
+│   ├── AppDelegate.h/.m       # 窗口、原生菜单、拖拽桥接、批量/双版本导出与导出预设管理
+│   ├── ImageEngine.h/.m       # EXIF 方向校正、MP 缩限、目标体积/自适应编码
+│   ├── WatermarkLibrary.h/.m  # 持久化本地 PNG 水印库与单水印多位置预设存储
+│   └── PhotoSchemeHandler.h/.m# wmphoto:// 异步缩略图/预览/水印流服务
+├── Windows/                   # Windows 原生后端（.NET 8 WPF + WIC + WebView2）
+│   ├── WatermarkStudio.sln
+│   ├── WatermarkStudio/
+│   │   ├── MainWindow.xaml/.cs# 深色标题栏窗口、WebView2 虚拟主机、拖拽桥接与 STA 批量导出
+│   │   ├── ImageEngine.cs     # WIC EXIF 方向校正、MP 缩限、目标体积/自适应编码
+│   │   ├── WatermarkLibrary.cs# %APPDATA% 持久化水印库与多位置预设
+│   │   ├── ExportPresetStore.cs# 持久化导出预设（含双版 + 单版 L/S 默认预设）
+│   │   └── PreferencesStore.cs# 本地偏好设置存储
+│   └── WatermarkStudio.Tests/ # Windows 自动化渲染与存储测试
+├── .github/workflows/
+│   └── build-windows.yml      # GitHub Actions 自动编译、测试并附加 Windows Release 安装包
+├── Resources/Info.plist
+├── Scripts/                   # 原生图标生成（.icns / .ico）与 macOS 测试脚本
+└── build.sh                   # macOS 一键编译打包脚本
 ```
 
 ## License

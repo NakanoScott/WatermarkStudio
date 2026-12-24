@@ -126,8 +126,15 @@ WatermarkStudio/
 │   └── build-windows.yml      # GitHub Actions 自动编译、测试并附加 Windows Release 安装包
 ├── Resources/Info.plist
 ├── Scripts/                   # 原生图标生成（.icns / .ico）与 macOS 测试脚本
-└── build.sh                   # macOS 一键编译打包脚本
+├── build.sh                   # macOS 一键编译打包脚本
+├── MODULE_GUIDE.md            # 软件架构、核心算法方案、桥接协议与 UI 设计规范
+└── HANDOFF.md                 # AI 工程交接文档（环境踩坑、双端开发 SOP 与发布速查）
 ```
+
+## 研发与交接文档
+
+- **架构与设计规范**：[MODULE_GUIDE.md](MODULE_GUIDE.md)
+- **AI / 开发者接手指南**：[HANDOFF.md](HANDOFF.md)
 
 ## License
 
